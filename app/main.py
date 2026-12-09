@@ -1,27 +1,25 @@
 import os
 import httpx
+import time
 import asyncio
 
 from .config import Config
-
-async def fetch_url(client, url) -> httpx.Response | None:
-    try:
-        response = await client.get(url)
-        response.raise_for_status()
-        return response
-    except httpx.HTTPError as exc:
-        print(f"Request to {url} failed: {exc}")
-        return None
+from .monitor import check_website
 
 
 async def main():
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=Config.TIMEOUT) as client:
         while True:
-            response = await fetch_url(client, Config.WEBSITE)
-            if response is not None:
-                print("Status:", response.status_code)
+            started = time.monotonic()
 
-            await asyncio.sleep(Config.INTERVAL)
+            result = await check_website(client, Config.WEBSITE)
+            print(result)
+
+            elapsed = time.monotonic() - started
+
+            await asyncio.sleep(
+                max(0, Config.INTERVAL - elapsed)
+            )
 
 
 if __name__ == "__main__":
