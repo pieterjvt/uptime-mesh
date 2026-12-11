@@ -1,0 +1,44 @@
+services:
+  uptime-mesh:
+    image: ${UPTIME_MESH_IMAGE:-ghcr.io/pieterjvt/uptime-mesh:latest}
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - mesh-data:/app/data
+    environment:
+      # General
+      NODE_ID: "node-test"                  # Unique identifier of this node.
+      DATABASE: "data/uptime.db"            # SQLite database path.
+      PORT: "8000"                          # Internal HTTP port.
+
+      # Monitoring
+      INTERVAL: "5"                         # Interval between checks in seconds.
+      TIMEOUT: "3"                          # Check timeout in seconds.
+      MAX_MEASUREMENT_AGE: "15"             # Maximum measurement age in seconds.
+
+      # Monitor configuration (overrides dashboard configuration).
+      # MONITORS: '[{"id":"website","name":"Website","type":"http","target":"https://example.com","expected_status":200}]'
+
+      # Notifications (overrides dashboard configuration).
+      # NOTIFICATIONS: '[{"id":"webhook","name":"Webhook","type":"webhook","url":"https://example.com/webhook"}]'
+
+      # Dashboard
+      # DASHBOARD_PASSWORD: "change-me"     # Enables the dashboard and sets its password.
+      # SESSION_SECRET: "change-me-secret"  # Session signing secret; randomly generated if unset.
+      DASHBOARD_HTTPS_ONLY: "false"         # Restrict session cookies to HTTPS.
+
+      # Cluster
+      PEERS: "{}"                           # JSON map of other nodes and their API URLs.
+      # PEERS: '{"node-b":"http://192.168.1.12:8000","node-c":"http://192.168.1.13:8000"}'
+      # CLUSTER_TOKEN: "shared-secret-123456" # Shared cluster secret (minimum 16 characters).
+      SYNC_CONFIG: "true"                   # Synchronize monitor and notification configuration.
+
+      # Cloudflare failover (all four settings are required to enable).
+      # CF_API_TOKEN: "your-api-token"      # API token with DNS edit permissions.
+      # CF_ZONE_ID: "your-zone-id"          # Cloudflare zone identifier.
+      # CF_RECORD_ID: "your-record-id"      # Existing status page DNS record identifier.
+      # DNS_TARGET: "192.0.2.1"            # This node's IP address or CNAME target.
+
+volumes:
+  mesh-data:

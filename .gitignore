@@ -1,7 +1,11 @@
 __pycache__/
 .venv/
 .env
+.env.*
+!.env.example
 *.db
+*.db-*
 *.log
+data/
 .idea/
 .vscode/
