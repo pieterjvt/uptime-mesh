@@ -24,7 +24,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Open `http://localhost:8000` for the status page and `/dashboard` to manage monitors and notifications. The default monitor checks `https://example.com`. The data volume retains measurements and configuration when the container is recreated.
+Open `http://localhost:8000` for the status page and `/dashboard` to manage monitors and notifications. The data volume retains measurements and configuration when the container is recreated.
 
 To run without Compose:
 
