@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <title>Uptime Mesh</title>
+  <path d="M3.43 12 H7.65 L10.25 8 L13.65 16 L16.1 12 H20.57" fill="none" stroke="#46BCC5" stroke-width="1.9" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M11.05 2.65 Q12 2.1 12.95 2.65 L19.62 6.5 Q20.57 7.05 20.57 8.15 V15.85 Q20.57 16.95 19.62 17.5 L12.95 21.35 Q12 21.9 11.05 21.35 L4.38 17.5 Q3.43 16.95 3.43 15.85 V8.15 Q3.43 7.05 4.38 6.5 Z" fill="none" stroke="#16838B" stroke-width="2" stroke-linejoin="round"/>
+</svg>

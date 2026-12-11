@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}uptime-mesh{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='uptime-mesh.svg').path }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='style.css').path }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header>
+        <nav>
+            <a class="brand" href="/"><img src="{{ url_for('static', path='uptime-mesh.svg').path }}" alt=""> uptime-mesh</a>
+            <div class="links">
+                <a href="/">Status</a>
+                {% if dashboard_enabled %}<a href="/dashboard">Dashboard</a>{% endif %}
+            </div>
+        </nav>
+    </header>
+    <main>{% block content %}{% endblock %}</main>
+    <footer>uptime-mesh | <a href="https://github.com/pieterjvt/uptime-mesh">Source code</a></footer>
+</body>
+</html>

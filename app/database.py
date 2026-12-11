@@ -78,6 +78,13 @@ class Database:
         row = self.connection.execute(query, params).fetchone()
         return json.loads(row["data"]) if row else None
 
+    def incidents(self):
+        rows = self.connection.execute("""
+            SELECT data FROM events WHERE kind = 'incident'
+            ORDER BY timestamp DESC, id DESC LIMIT 30
+        """).fetchall()
+        return [json.loads(row["data"]) for row in rows]
+
     def export(self, after, database_id):
         current_id = self.get("database_id")
         if database_id != current_id:

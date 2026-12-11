@@ -56,6 +56,20 @@ def get_status(database, monitors, cluster):
         "leader": cluster.leader,
         "active": cluster.is_leader,
         "nodes": cluster.node_status(),
+        "incidents": [
+            {
+                key: item[key]
+                for key in (
+                    "id",
+                    "monitor_id",
+                    "name",
+                    "node_id",
+                    "timestamp",
+                    "status",
+                )
+            }
+            for item in database.incidents()
+        ],
         "monitors": [
             monitor_status(database, monitor, cluster.nodes) for monitor in monitors
         ],

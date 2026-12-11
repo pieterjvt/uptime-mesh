@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import secrets
 
 from pydantic import BaseModel, Field, model_validator
 from typing import Literal
@@ -42,6 +43,37 @@ def parse_monitors(value):
     return [monitor.model_dump() for monitor in monitors]
 
 
+class Notification(BaseModel):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]+$")
+    name: str = Field(min_length=1)
+    type: Literal["email", "webhook"] = "webhook"
+    url: str = ""
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    username: str = ""
+    password: str = ""
+    sender: str = ""
+    recipient: str = ""
+
+    @model_validator(mode="after")
+    def validate_channel(self):
+        if self.type == "webhook":
+            url = urlsplit(self.url)
+            if url.scheme not in ("http", "https") or not url.hostname:
+                raise ValueError("Webhooks require an HTTP or HTTPS URL")
+        elif not all((self.smtp_host, self.sender, self.recipient)):
+            raise ValueError("Email requires a host, sender and recipient")
+        return self
+
+
+def parse_notifications(value):
+    channels = [Notification.model_validate(item) for item in value]
+    if len({channel.id for channel in channels}) != len(channels):
+        raise ValueError("Notification IDs must be unique")
+    return [channel.model_dump() for channel in channels]
+
+
 class Config:
     NODE_ID = os.getenv("NODE_ID", "node-test")
     DATABASE = os.getenv("DATABASE", "data/uptime.db")
@@ -73,8 +105,6 @@ class Config:
         )
     )
 
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", NODE_ID):
-        raise ValueError("NODE_ID must use letters, numbers, underscores or hyphens")
     if min(INTERVAL, TIMEOUT, MAX_MEASUREMENT_AGE) <= 0:
         raise ValueError("Monitoring times must be positive")
 
@@ -88,6 +118,8 @@ class Config:
     DNS_TARGET = os.getenv("DNS_TARGET", "")
     DNS_ENABLED = bool(CF_API_TOKEN or CF_ZONE_ID or CF_RECORD_ID or DNS_TARGET)
 
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", NODE_ID):
+        raise ValueError("NODE_ID must use letters, numbers, underscores or hyphens")
     if not isinstance(PEERS, dict) or NODE_ID in PEERS:
         raise ValueError("PEERS must map other node IDs to their API URLs")
     for url in PEERS.values():
@@ -97,3 +129,13 @@ class Config:
         raise ValueError("Cluster nodes require a shared CLUSTER_TOKEN")
     if DNS_ENABLED and not all((CF_API_TOKEN, CF_ZONE_ID, CF_RECORD_ID, DNS_TARGET)):
         raise ValueError("All four DNS settings are required to enable failover")
+
+    NOTIFICATIONS = os.getenv("NOTIFICATIONS")
+    ENV_NOTIFICATIONS = (
+        parse_notifications(json.loads(NOTIFICATIONS))
+        if NOTIFICATIONS is not None
+        else None
+    )
+    DASHBOARD_PASSWORD = os.getenv("DASHBOARD_PASSWORD", "")
+    SESSION_SECRET = os.getenv("SESSION_SECRET", secrets.token_urlsafe(32))
+    DASHBOARD_HTTPS_ONLY = os.getenv("DASHBOARD_HTTPS_ONLY", "false").lower() == "true"

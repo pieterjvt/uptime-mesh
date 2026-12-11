@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Status | uptime-mesh{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block content %}
+<h1>System status</h1>
+<p>Served by <strong>{{ status.node_id }}</strong>. Active node: {{ status.leader or 'Unknown' }}.</p>
+{% set service_states = status.monitors | map(attribute='status') | list %}
+{% if 'down' in service_states or 'partial' in service_states %}
+<p class="notice state partial">Service disruption detected</p>
+{% elif not service_states or 'unknown' in service_states %}
+<p class="notice state unknown">Insufficient current measurements</p>
+{% else %}
+<p class="notice state up">Services operational from measured locations</p>
+{% endif %}
+<p class="muted">Updated {{ status.generated_at | utc }}. Refreshes every 5 seconds.</p>
+{% if not status.monitors %}
+<p>No monitors configured.</p>
+{% endif %}
+{% for group, monitors in status.monitors | groupby('group') %}
+<section>
+    <h2>{{ group }}</h2>
+    {% for monitor in monitors %}
+    <article>
+        <div class="section-heading"><h3>{{ monitor.name }}</h3><span class="state {{ monitor.status }}">{{ labels[monitor.status] }}</span></div>
+        <p>{{ monitor.missing }} of {{ monitor.measurements | length }} measurements missing or stale.</p>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Node</th><th>Status</th><th>Age</th><th>Response time</th><th>Details</th></tr></thead>
+            <tbody>
+            {% for measurement in monitor.measurements %}
+                <tr>
+                    <td>{{ measurement.node_id }}</td>
+                    <td>{{ 'Missing or stale' if not measurement.fresh else 'Up' if measurement.success else 'Down' }}</td>
+                    <td>{{ 'Unknown' if measurement.age is none else measurement.age ~ ' s' }}</td>
+                    <td>{{ 'N/A' if not measurement.fresh or measurement.response_time_ms is none else measurement.response_time_ms ~ ' ms' }}</td>
+                    <td>{% if measurement.fresh %}{% if measurement.status_code is not none %}HTTP {{ measurement.status_code }}{% endif %}{% if measurement.error %} {{ measurement.error }}{% endif %}{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+    </article>
+    {% endfor %}
+</section>
+{% endfor %}
+<section>
+    <h2>Monitoring nodes</h2>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Node</th><th>Reachability</th><th>Role</th><th>Last seen</th></tr></thead>
+        <tbody>
+        {% for node in status.nodes %}
+            <tr><td>{{ node.id }}</td><td>{{ 'Reachable' if node.online else 'Unreachable or unknown' }}</td>
+            <td>{{ 'Active' if node.leader else 'Standby' }}</td>
+            <td>{{ 'Unknown' if node.last_seen_age is none else node.last_seen_age ~ ' s ago' }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+<section>
+    <h2>Incident history</h2>
+    {% if status.incidents %}
+    <div class="table-wrap"><table>
+        <thead><tr><th>Time (UTC)</th><th>Monitor</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for incident in status.incidents %}
+            <tr><td>{{ incident.timestamp | utc }}</td><td>{{ incident.name }}</td><td>{{ labels[incident.status] }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {% else %}<p>No incidents recorded.</p>{% endif %}
+</section>
+<script type="application/json" id="status-data">{{ status | tojson }}</script>
+{% endblock %}

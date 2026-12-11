@@ -1,6 +1,6 @@
 import time
 
-from .config import Config, parse_monitors
+from .config import Config, parse_monitors, parse_notifications
 
 
 class Settings:
@@ -8,6 +8,7 @@ class Settings:
         self.database = database
         self.sections = {
             "monitors": (Config.DEFAULT_MONITORS, Config.ENV_MONITORS, parse_monitors),
+            "notifications": ([], Config.ENV_NOTIFICATIONS, parse_notifications),
         }
         for name, (_, environment, _) in self.sections.items():
             if environment is not None and database.get("config:" + name) is None:

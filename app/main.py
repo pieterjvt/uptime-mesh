@@ -1,17 +1,22 @@
 import asyncio
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
 from .cluster import Cluster
 from .config import Config
 from .database import Database, event
 from .failover import dns_loop
 from .monitor import monitor_loop, revision
+from .notifications import incident_loop
+from .pages import router
 from .settings import Settings
 from .status import get_status
 
@@ -28,7 +33,8 @@ async def lifespan(app):
         tasks = [
             asyncio.create_task(
                 monitor_loop(client, database, lambda: settings.get("monitors"))
-            )
+            ),
+            asyncio.create_task(incident_loop(client, database, settings, cluster)),
         ]
         if Config.PEERS:
             tasks += [
@@ -46,7 +52,17 @@ async def lifespan(app):
             database.close()
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, title="uptime-mesh", version="0.1.0")
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=Config.SESSION_SECRET,
+    https_only=Config.DASHBOARD_HTTPS_ONLY,
+    max_age=86400,
+)
+app.mount(
+    "/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static"
+)
+app.include_router(router)
 
 
 @app.middleware("http")
@@ -57,7 +73,6 @@ async def response_headers(request, call_next):
     return response
 
 
-@app.get("/")
 @app.get("/api/status")
 async def status(request: Request):
     state = request.app.state
