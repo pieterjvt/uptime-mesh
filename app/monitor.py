@@ -1,40 +1,113 @@
 import asyncio
+import hashlib
+import json
 import time
-import uuid
 
 import httpx
 
 from .config import Config
+from .database import event
 
 
-async def check_website(client: httpx.AsyncClient, url: str) -> dict:
+def revision(monitor):
+    fields = (
+        "type",
+        "target",
+        "port",
+        "expected_status",
+        "keyword",
+        "heartbeat_timeout",
+        "token",
+    )
+    values = [monitor[key] for key in fields]
+    return hashlib.sha256(json.dumps(values).encode()).hexdigest()
+
+
+async def check_website(client, monitor):
+    response = await client.get(monitor["target"])
+    if response.status_code != monitor["expected_status"]:
+        return response.status_code, "Unexpected status code"
+    if monitor["keyword"] and monitor["keyword"] not in response.text:
+        return response.status_code, "Keyword not found"
+    return response.status_code, None
+
+
+async def check_tcp(monitor):
+    _, writer = await asyncio.open_connection(monitor["target"], monitor["port"])
+    writer.close()
+    await writer.wait_closed()
+
+
+async def check_ping(monitor):
+    process = await asyncio.create_subprocess_exec(
+        "ping",
+        "-c",
+        "1",
+        "--",
+        monitor["target"],
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        return await process.wait()
+    finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+
+
+async def check_monitor(client, database, monitor):
     started = time.monotonic()
-
-    result = {
-        "id": str(uuid.uuid4()),
-        "node_id": Config.NODE_ID,
-        "website": url,
-        "timestamp": None,
-        "success": False,
-        "status_code": None,
-        "response_time_ms": None,
-        "error": None,
-    }
+    fingerprint = revision(monitor)
+    status_code = None
+    error = None
 
     try:
-        response = await client.get(url)
+        async with asyncio.timeout(Config.TIMEOUT):
+            if monitor["type"] == "http":
+                status_code, error = await check_website(client, monitor)
+            elif monitor["type"] == "tcp":
+                await check_tcp(monitor)
+            elif monitor["type"] == "ping":
+                code = await check_ping(monitor)
+                if code == 1:
+                    error = "No ping response"
+                elif code != 0:
+                    error = "Ping command failed"
+            elif monitor["type"] == "push":
+                heartbeat = database.latest(
+                    "heartbeat", monitor["id"], revision=fingerprint
+                )
+                if (
+                    not heartbeat
+                    or time.time() - heartbeat["timestamp"]
+                    > monitor["heartbeat_timeout"]
+                ):
+                    error = "Heartbeat missing or expired"
+    except (httpx.HTTPError, httpx.InvalidURL, OSError, TimeoutError) as exc:
+        error = type(exc).__name__
 
-        result["status_code"] = response.status_code
+    return event(
+        "measurement",
+        monitor["id"],
+        Config.NODE_ID,
+        revision=fingerprint,
+        success=error is None,
+        status_code=status_code,
+        error=error,
+        response_time_ms=(
+            None
+            if monitor["type"] == "push"
+            else round((time.monotonic() - started) * 1000, 2)
+        ),
+    )
 
-        if response.status_code != Config.EXPECTED_STATUS:
-            result["error"] = "Unexpected status code"
-        else:
-            result["success"] = True
 
-    except httpx.HTTPError as exc:
-        result["error"] = type(exc).__name__
-
-    result["response_time_ms"] = round((time.monotonic() - started) * 1000, 2)
-    result["timestamp"] = time.time()
-
-    return result
+async def monitor_loop(client, database, get_monitors):
+    while True:
+        started = time.monotonic()
+        results = await asyncio.gather(
+            *(check_monitor(client, database, monitor) for monitor in get_monitors())
+        )
+        database.add_events(results)
+        await asyncio.sleep(max(0, Config.INTERVAL - (time.monotonic() - started)))
