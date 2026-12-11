@@ -3,22 +3,31 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}uptime-mesh{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='uptime-mesh.svg').path }}">
+    <title>{% block title %}Uptime Mesh{% endblock %}</title>
+    {% set logo = url_for('static', path='uptime-mesh.svg').path %}
+    <link rel="icon" type="image/svg+xml" href="{{ logo }}">
     <link rel="stylesheet" href="{{ url_for('static', path='style.css').path }}">
     {% block head %}{% endblock %}
 </head>
 <body>
     <header>
-        <nav>
-            <a class="brand" href="/"><img src="{{ url_for('static', path='uptime-mesh.svg').path }}" alt=""> uptime-mesh</a>
+        <nav class="container" aria-label="Main">
+            <a class="brand" href="/"><img src="{{ logo }}" width="32" height="32" alt="">Uptime Mesh</a>
             <div class="links">
-                <a href="/">Status</a>
-                {% if dashboard_enabled %}<a href="/dashboard">Dashboard</a>{% endif %}
+                <a href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Status</a>
+                {% if dashboard_enabled %}
+                <a href="/dashboard" {% if request.url.path == '/dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+                {% endif %}
             </div>
         </nav>
     </header>
-    <main>{% block content %}{% endblock %}</main>
-    <footer>uptime-mesh | <a href="https://github.com/pieterjvt/uptime-mesh">Source code</a></footer>
+    {% set state_names = {'up': 'Up', 'partial': 'Partial outage', 'down': 'Down', 'unknown': 'Unknown'} %}
+    <main class="container">{% block content %}{% endblock %}</main>
+    <footer>
+        <div class="container">
+            <span>Uptime Mesh</span>
+            <a href="https://github.com/pieterjvt/uptime-mesh">Source code</a>
+        </div>
+    </footer>
 </body>
 </html>

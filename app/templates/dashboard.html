@@ -1,102 +1,190 @@
 {% extends "base.html" %}
-{% block title %}Dashboard | uptime-mesh{% endblock %}
+{% block title %}Dashboard | Uptime Mesh{% endblock %}
+{% block head %}
+<script defer src="{{ url_for('static', path='dashboard.js').path }}"></script>
+{% endblock %}
+
+{% macro form_keys(version, original_id) %}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="version" value="{{ version }}">
+    <input type="hidden" name="original_id" value="{{ original_id }}">
+{% endmacro %}
+
+{% macro settings_table(kind, items, locked, version) %}
+{% set section = kind ~ 's' %}
+{% set can_edit = editable and not locked %}
+<section>
+    <div class="section-heading">
+        <h2>{{ section | capitalize }}</h2>
+        {% if can_edit %}
+        <a class="button secondary" href="/dashboard#{{ kind }}-form" data-add>Add {{ kind }}</a>
+        {% endif %}
+    </div>
+    {% if locked %}<p class="notice">{{ section | capitalize }} are managed by environment variables.</p>{% endif %}
+    <div class="panel table-wrap">
+        <table aria-label="{{ section | capitalize }}">
+            <thead>
+                <tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+            </thead>
+            <tbody>
+            {% for item in items %}
+                <tr>
+                    <th scope="row">{{ item.name }}</th>
+                    <td>{{ item.type | upper if kind == 'monitor' else item.type | capitalize }}</td>
+                    <td>
+                        {% if kind == 'monitor' %}
+                        {% set service = status.monitors | selectattr('id', 'equalto', item.id) | first %}
+                        {% set state = service.status | default('unknown') %}
+                        <span class="state {{ state }}" title="{{ labels[state] }}">{{ state_names[state] }}</span>
+                        {% else %}
+                        <span class="state up" title="Receives outage and recovery notifications">On</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if can_edit %}
+                        <form class="actions" action="/dashboard/{{ section }}" method="post" data-name="{{ item.name }}">
+                            {{ form_keys(version, item.id) }}
+                            <a href="/dashboard?{{ kind }}={{ item.id }}#{{ kind }}-form" aria-label="Edit {{ item.name }}">Edit</a>
+                            <input type="hidden" name="action" value="delete">
+                            <button class="text-button" aria-label="Delete {{ item.name }}">Delete</button>
+                        </form>
+                        {% else %}<span class="muted">Read-only</span>{% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td class="empty" colspan="4">No {{ section }} configured.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endmacro %}
+
+{% macro id_field(item) %}
+    <label>ID
+        <input name="id" value="{{ item.id | default('') }}" pattern="[A-Za-z0-9_\-]+" required
+               title="Use letters, numbers, underscores or hyphens" {% if item %}readonly{% endif %}>
+    </label>
+{% endmacro %}
+
+{% macro editor(kind, item, version) %}
+<dialog class="editor" id="{{ kind }}-form" aria-labelledby="{{ kind }}-title">
+    <form action="/dashboard/{{ kind }}s" method="post" class="dialog-body">
+        <div class="section-heading">
+            <h2 id="{{ kind }}-title">{{ 'Edit' if item else 'Add' }} {{ kind }}</h2>
+            <a class="close" href="/dashboard" aria-label="Close dialog" data-cancel>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M4 4L16 16M4 16L16 4"/>
+                </svg>
+            </a>
+        </div>
+        {{ form_keys(version, item.id | default('')) }}
+        <input type="hidden" name="action" value="save">
+        <div class="editor-fields">
+            <label>Name <input name="name" value="{{ item.name | default('') }}" required autofocus></label>
+            {{ caller() }}
+            <p role="alert" class="down" hidden></p>
+        </div>
+        <div class="dialog-actions">
+            <a class="button secondary" href="/dashboard" data-cancel>Cancel</a>
+            <button type="submit">Save {{ kind }}</button>
+        </div>
+    </form>
+</dialog>
+{% endmacro %}
+
 {% block content %}
 <div class="section-heading">
     <h1>Dashboard</h1>
-    <form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Log out</button></form>
+    <form action="/logout" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="text-button">Log out</button>
+    </form>
 </div>
-<p>Node: {{ status.node_id }}. Active node: {{ status.leader or 'Unknown' }}. Configuration sync: {{ 'On' if sync_enabled else 'Off' }}.</p>
 {% if not editable %}<p class="notice">Shared configuration can only be edited on the active node.</p>{% endif %}
-<section>
-    <h2>Monitors</h2>
-    {% if monitor_locked %}<p class="notice">Monitors are managed by environment variables.</p>{% endif %}
-    <div class="table-wrap"><table>
-        <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>
-        {% for item in monitors %}
-        <tr>
-            <td>{{ item.name }}</td><td>{{ item.type | upper }}</td>
-            <td>{% for service in status.monitors if service.id == item.id %}{{ labels[service.status] }}{% endfor %}</td>
-            <td>
-                {% if editable and not monitor_locked %}
-                <a href="/dashboard?monitor={{ item.id }}#monitor-form">Edit</a>
-                <form class="inline" action="/dashboard/monitors" method="post">
-                    <input type="hidden" name="csrf" value="{{ csrf }}">
-                    <input type="hidden" name="version" value="{{ monitor_version }}">
-                    <input type="hidden" name="original_id" value="{{ item.id }}">
-                    <button class="secondary" name="action" value="delete">Delete</button>
-                </form>
-                {% else %}Read-only{% endif %}
-            </td>
-        </tr>
-        {% else %}<tr><td colspan="4">No monitors configured.</td></tr>{% endfor %}
-        </tbody>
-    </table></div>
-    {% if editable and not monitor_locked %}
-    <article id="monitor-form">
-        <h3>{{ 'Edit monitor' if monitor else 'Add monitor' }}</h3>
-        <form action="/dashboard/monitors" method="post" class="editor">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="version" value="{{ monitor_version }}">
-            <input type="hidden" name="original_id" value="{{ monitor.id | default('') }}">
-            <label>ID <input name="id" value="{{ monitor.id | default('') }}" pattern="[A-Za-z0-9_\-]+" required {% if monitor %}readonly{% endif %}></label>
-            <label>Name <input name="name" value="{{ monitor.name | default('') }}" required></label>
-            <label>Group <input name="group" value="{{ monitor.group | default('Services') }}"></label>
-            <label>Type <select name="type">{% for type in ['http', 'tcp', 'ping', 'push'] %}<option value="{{ type }}" {% if monitor.type == type %}selected{% endif %}>{{ type | upper }}</option>{% endfor %}</select></label>
-            <label>Target URL or hostname <input name="target" value="{{ monitor.target | default('') }}"></label>
-            <label>HTTP expected status <input type="number" name="expected_status" min="100" max="599" value="{{ monitor.expected_status | default(200) }}" required></label>
-            <label>HTTP keyword (optional) <input name="keyword" value="{{ monitor.keyword | default('') }}"></label>
-            <label>TCP port <input type="number" name="port" min="0" max="65535" value="{{ monitor.port | default(0) }}" required></label>
-            <label>Push timeout (seconds) <input type="number" name="heartbeat_timeout" min="1" value="{{ monitor.heartbeat_timeout | default(60) }}" required></label>
-            <label>Push token (at least 16 characters) <input type="password" name="token" value="{{ monitor.token | default('') }}" autocomplete="off"></label>
-            <div><button name="action" value="save">Save monitor</button> {% if monitor %}<a href="/dashboard#monitor-form">Cancel</a>{% endif %}</div>
-        </form>
-    </article>
-    {% endif %}
-</section>
-<section>
-    <h2>Notifications</h2>
-    {% if notification_locked %}<p class="notice">Notifications are managed by environment variables.</p>{% endif %}
-    <div class="table-wrap"><table>
-        <thead><tr><th>Name</th><th>Type</th><th>Actions</th></tr></thead>
-        <tbody>
-        {% for item in notifications %}
-        <tr><td>{{ item.name }}</td><td>{{ item.type }}</td><td>
-            {% if editable and not notification_locked %}
-            <a href="/dashboard?notification={{ item.id }}#notification-form">Edit</a>
-            <form class="inline" action="/dashboard/notifications" method="post">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="version" value="{{ notification_version }}">
-                <input type="hidden" name="original_id" value="{{ item.id }}">
-                <button class="secondary" name="action" value="delete">Delete</button>
-            </form>
-            {% else %}Read-only{% endif %}
-        </td></tr>
-        {% else %}<tr><td colspan="3">No notification channels configured.</td></tr>{% endfor %}
-        </tbody>
-    </table></div>
-    {% if editable and not notification_locked %}
-    <article id="notification-form">
-        <h3>{{ 'Edit channel' if notification else 'Add channel' }}</h3>
-        <p>Channels receive outage, partial outage and recovery events.</p>
-        <form action="/dashboard/notifications" method="post" class="editor">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="version" value="{{ notification_version }}">
-            <input type="hidden" name="original_id" value="{{ notification.id | default('') }}">
-            <label>ID <input name="id" value="{{ notification.id | default('') }}" pattern="[A-Za-z0-9_\-]+" required {% if notification %}readonly{% endif %}></label>
-            <label>Name <input name="name" value="{{ notification.name | default('') }}" required></label>
-            <label>Type <select name="type"><option value="webhook" {% if notification.type == 'webhook' %}selected{% endif %}>Webhook</option><option value="email" {% if notification.type == 'email' %}selected{% endif %}>Email</option></select></label>
-            <label>Webhook URL <input name="url" value="{{ notification.url | default('') }}"></label>
-            <label>SMTP host <input name="smtp_host" value="{{ notification.smtp_host | default('') }}"></label>
-            <label>SMTP port <input type="number" name="smtp_port" min="1" max="65535" value="{{ notification.smtp_port | default(587) }}" required></label>
-            <label>SMTP security <select name="smtp_security">{% for mode in ['starttls', 'ssl', 'none'] %}<option value="{{ mode }}" {% if notification.smtp_security == mode %}selected{% endif %}>{{ mode }}</option>{% endfor %}</select></label>
-            <label>Username <input name="username" value="{{ notification.username | default('') }}"></label>
-            <label>Password <input type="password" name="password" value="{{ notification.password | default('') }}" autocomplete="off"></label>
-            <label>From <input name="sender" value="{{ notification.sender | default('') }}"></label>
-            <label>To <input name="recipient" value="{{ notification.recipient | default('') }}"></label>
-            <div><button name="action" value="save">Save channel</button> {% if notification %}<a href="/dashboard#notification-form">Cancel</a>{% endif %}</div>
-        </form>
-    </article>
-    {% endif %}
-</section>
+{{ settings_table('monitor', monitors, monitor_locked, monitor_version) }}
+{{ settings_table('notification', notifications, notification_locked, notification_version) }}
+<div class="meta">
+    <span>Node <strong>{{ status.node_id }}</strong></span>
+    <span>Active node <strong>{{ status.leader or 'Unknown' }}</strong></span>
+    <span>Configuration sync <strong>{{ 'On' if sync_enabled else 'Off' }}</strong></span>
+</div>
+
+{% if editable and not monitor_locked %}
+{% call editor('monitor', monitor, monitor_version) %}
+    <label>Type
+        <select name="type">
+            {% for type in ['http', 'tcp', 'ping', 'push'] %}
+            <option value="{{ type }}" {% if monitor.type == type %}selected{% endif %}>{{ type | upper }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label data-types="http tcp ping">
+        <span>URL or host</span>
+        <input name="target" value="{{ monitor.target | default('') }}">
+    </label>
+    <label data-types="http">Expected status
+        <input type="number" name="expected_status" min="100" max="599" value="{{ monitor.expected_status | default(200) }}" required>
+    </label>
+    <label data-types="tcp">TCP port
+        <input type="number" name="port" min="0" max="65535" value="{{ monitor.port | default(0) }}" required>
+    </label>
+    <label data-types="push">Timeout (s)
+        <input type="number" name="heartbeat_timeout" min="1" value="{{ monitor.heartbeat_timeout | default(60) }}" required>
+    </label>
+    <label data-types="push">Push token
+        <input type="password" name="token" value="{{ monitor.token | default('') }}" minlength="16" placeholder="At least 16 characters" autocomplete="off">
+    </label>
+    <details class="advanced" open>
+        <summary>Advanced settings</summary>
+        <label data-types="http">Keyword <input name="keyword" value="{{ monitor.keyword | default('') }}" placeholder="Optional"></label>
+        <label>Group <input name="group" value="{{ monitor.group | default('Services') }}"></label>
+        {{ id_field(monitor) }}
+    </details>
+{% endcall %}
+{% endif %}
+
+{% if editable and not notification_locked %}
+{% call editor('notification', notification, notification_version) %}
+    <label>Type
+        <select name="type">
+            <option value="webhook" {% if notification.type == 'webhook' %}selected{% endif %}>Webhook</option>
+            <option value="email" {% if notification.type == 'email' %}selected{% endif %}>Email</option>
+        </select>
+    </label>
+    <label data-types="webhook">Webhook URL
+        <input type="url" name="url" value="{{ notification.url | default('') }}" placeholder="https://example.com/hook" pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" title="Enter an HTTP or HTTPS URL">
+    </label>
+    <label data-types="email">SMTP host <input name="smtp_host" value="{{ notification.smtp_host | default('') }}"></label>
+    <label data-types="email">SMTP port
+        <input type="number" name="smtp_port" min="1" max="65535" value="{{ notification.smtp_port | default(587) }}" required>
+    </label>
+    <label data-types="email">SMTP security
+        <select name="smtp_security">
+            {% for mode in ['starttls', 'ssl', 'none'] %}
+            <option value="{{ mode }}" {% if notification.smtp_security == mode %}selected{% endif %}>{{ mode | upper if mode != 'none' else 'None' }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label data-types="email">Username <input name="username" value="{{ notification.username | default('') }}" autocomplete="off"></label>
+    <label data-types="email">Password <input type="password" name="password" value="{{ notification.password | default('') }}" autocomplete="off"></label>
+    <label data-types="email">From <input name="sender" value="{{ notification.sender | default('') }}"></label>
+    <label data-types="email">To <input name="recipient" value="{{ notification.recipient | default('') }}"></label>
+    {{ id_field(notification) }}
+    <p class="muted">Channels receive outage, partial outage and recovery events.</p>
+{% endcall %}
+{% endif %}
+
+{% if editable and (not monitor_locked or not notification_locked) %}
+<dialog id="delete-confirmation" aria-labelledby="delete-title">
+    <form method="dialog" class="dialog-body">
+        <h2 id="delete-title">Confirm deletion</h2>
+        <p>Delete <strong></strong>? This action cannot be undone.</p>
+        <div class="dialog-actions">
+            <button class="secondary" value="cancel" autofocus>Cancel</button>
+            <button class="danger" value="delete">Delete</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
 {% endblock %}
