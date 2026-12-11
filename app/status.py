@@ -49,11 +49,14 @@ def monitor_status(database, monitor, nodes):
     }
 
 
-def get_status(database, monitors):
+def get_status(database, monitors, cluster):
     return {
         "node_id": Config.NODE_ID,
         "generated_at": time.time(),
+        "leader": cluster.leader,
+        "active": cluster.is_leader,
+        "nodes": cluster.node_status(),
         "monitors": [
-            monitor_status(database, monitor, [Config.NODE_ID]) for monitor in monitors
+            monitor_status(database, monitor, cluster.nodes) for monitor in monitors
         ],
     }

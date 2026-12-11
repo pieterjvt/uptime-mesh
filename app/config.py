@@ -77,3 +77,23 @@ class Config:
         raise ValueError("NODE_ID must use letters, numbers, underscores or hyphens")
     if min(INTERVAL, TIMEOUT, MAX_MEASUREMENT_AGE) <= 0:
         raise ValueError("Monitoring times must be positive")
+
+    PEERS = json.loads(os.getenv("PEERS", "{}"))
+    CLUSTER_TOKEN = os.getenv("CLUSTER_TOKEN", "")
+    SYNC_CONFIG = os.getenv("SYNC_CONFIG", "true").lower() == "true"
+
+    CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
+    CF_ZONE_ID = os.getenv("CF_ZONE_ID", "")
+    CF_RECORD_ID = os.getenv("CF_RECORD_ID", "")
+    DNS_TARGET = os.getenv("DNS_TARGET", "")
+    DNS_ENABLED = bool(CF_API_TOKEN or CF_ZONE_ID or CF_RECORD_ID or DNS_TARGET)
+
+    if not isinstance(PEERS, dict) or NODE_ID in PEERS:
+        raise ValueError("PEERS must map other node IDs to their API URLs")
+    for url in PEERS.values():
+        if urlsplit(url).scheme not in ("http", "https") or not urlsplit(url).hostname:
+            raise ValueError("Peer URLs must use HTTP or HTTPS")
+    if PEERS and len(CLUSTER_TOKEN) < 16:
+        raise ValueError("Cluster nodes require a shared CLUSTER_TOKEN")
+    if DNS_ENABLED and not all((CF_API_TOKEN, CF_ZONE_ID, CF_RECORD_ID, DNS_TARGET)):
+        raise ValueError("All four DNS settings are required to enable failover")

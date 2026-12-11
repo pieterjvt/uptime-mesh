@@ -78,6 +78,20 @@ class Database:
         row = self.connection.execute(query, params).fetchone()
         return json.loads(row["data"]) if row else None
 
+    def export(self, after, database_id):
+        current_id = self.get("database_id")
+        if database_id != current_id:
+            after = 0
+        rows = self.connection.execute(
+            "SELECT seq, data FROM events WHERE seq > ? ORDER BY seq LIMIT 500",
+            (after,),
+        ).fetchall()
+        return {
+            "database_id": current_id,
+            "cursor": rows[-1]["seq"] if rows else after,
+            "events": [json.loads(row["data"]) for row in rows],
+        }
+
     def close(self):
         self.connection.close()
 
