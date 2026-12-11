@@ -8,7 +8,7 @@ services:
       - mesh-data:/app/data
     environment:
       # General
-      NODE_ID: "node-test"                  # Unique identifier of this node.
+      NODE_ID: "node-test"                  # Unique identifier of this node. Required.
       DATABASE: "data/uptime.db"            # SQLite database path.
       PORT: "8000"                          # Internal HTTP port.
 

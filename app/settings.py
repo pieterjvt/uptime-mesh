@@ -7,8 +7,8 @@ class Settings:
     def __init__(self, database):
         self.database = database
         self.sections = {
-            "monitors": (Config.DEFAULT_MONITORS, Config.ENV_MONITORS, parse_monitors),
-            "notifications": ([], Config.ENV_NOTIFICATIONS, parse_notifications),
+            "monitors": ([], Config.MONITORS, parse_monitors),
+            "notifications": ([], Config.NOTIFICATIONS, parse_notifications),
         }
         for name, (_, environment, _) in self.sections.items():
             if environment is not None and database.get("config:" + name) is None:

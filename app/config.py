@@ -75,7 +75,7 @@ def parse_notifications(value):
 
 
 class Config:
-    NODE_ID = os.getenv("NODE_ID", "node-test")
+    NODE_ID = os.environ["NODE_ID"]
     DATABASE = os.getenv("DATABASE", "data/uptime.db")
     PORT = int(os.getenv("PORT", 8000))
     INTERVAL = int(os.getenv("INTERVAL", 5))
@@ -83,27 +83,7 @@ class Config:
     MAX_MEASUREMENT_AGE = int(os.getenv("MAX_MEASUREMENT_AGE", 15))
 
     MONITORS = os.getenv("MONITORS")
-    WEBSITE = os.getenv("WEBSITE", "https://example.com")
-    EXPECTED_STATUS = int(os.getenv("EXPECTED_STATUS", 200))
-    DEFAULT_MONITORS = parse_monitors(
-        [
-            {
-                "id": "website",
-                "name": "Website",
-                "target": WEBSITE,
-                "expected_status": EXPECTED_STATUS,
-            }
-        ]
-    )
-    ENV_MONITORS = (
-        parse_monitors(json.loads(MONITORS))
-        if MONITORS is not None
-        else (
-            DEFAULT_MONITORS
-            if "WEBSITE" in os.environ or "EXPECTED_STATUS" in os.environ
-            else None
-        )
-    )
+    MONITORS = parse_monitors(json.loads(MONITORS)) if MONITORS is not None else None
 
     if min(INTERVAL, TIMEOUT, MAX_MEASUREMENT_AGE) <= 0:
         raise ValueError("Monitoring times must be positive")
@@ -131,11 +111,12 @@ class Config:
         raise ValueError("All four DNS settings are required to enable failover")
 
     NOTIFICATIONS = os.getenv("NOTIFICATIONS")
-    ENV_NOTIFICATIONS = (
+    NOTIFICATIONS = (
         parse_notifications(json.loads(NOTIFICATIONS))
         if NOTIFICATIONS is not None
         else None
     )
+
     DASHBOARD_PASSWORD = os.getenv("DASHBOARD_PASSWORD", "")
     SESSION_SECRET = os.getenv("SESSION_SECRET", secrets.token_urlsafe(32))
     DASHBOARD_HTTPS_ONLY = os.getenv("DASHBOARD_HTTPS_ONLY", "false").lower() == "true"
