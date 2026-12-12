@@ -57,21 +57,29 @@ class Settings:
     def merge(self, snapshots):
         if not Config.SYNC_CONFIG:
             return
+
         for name, incoming in snapshots.items():
-            if (
-                name in self.sections
-                and incoming["version"] > self.snapshot(name)["version"]
-            ):
-                _, _, parse = self.sections[name]
-                self.database.set(
-                    "config:" + name,
-                    {
-                        "version": incoming["version"],
-                        "value": parse(incoming["value"]),
-                    },
-                )
-                logger.debug(
-                    "Configuration synchronized: section=%s source=%s",
+            if name not in self.sections:
+                continue
+            if incoming["version"] <= self.snapshot(name)["version"]:
+                continue
+
+            _, _, parse = self.sections[name]
+
+            try:
+                value = parse(incoming["value"])
+            except ValueError:
+                logger.warning(
+                    "Invalid configuration: section=%s source=%s",
                     name,
                     incoming["version"][1],
                 )
+                continue
+
+            self.database.set(
+                "config:" + name,
+                {
+                    "version": incoming["version"],
+                    "value": value,
+                },
+            )
