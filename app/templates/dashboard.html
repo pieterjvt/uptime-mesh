@@ -150,6 +150,7 @@
         <select name="type">
             <option value="webhook" {% if notification.type == 'webhook' %}selected{% endif %}>Webhook</option>
             <option value="email" {% if notification.type == 'email' %}selected{% endif %}>Email</option>
+            <option value="telegram" {% if notification.type == 'telegram' %}selected{% endif %}>Telegram</option>
         </select>
     </label>
     <label data-types="webhook">Webhook URL
@@ -170,6 +171,14 @@
     <label data-types="email">Password <input type="password" name="password" value="{{ notification.password | default('') }}" autocomplete="off"></label>
     <label data-types="email">From <input name="sender" value="{{ notification.sender | default('') }}"></label>
     <label data-types="email">To <input name="recipient" value="{{ notification.recipient | default('') }}"></label>
+    <label data-types="telegram">Bot token
+        <input type="password" name="bot_token" autocomplete="off"
+            placeholder="{{ 'Leave blank to keep current token' if notification.type == 'telegram' else '123456789:ABC...' }}">
+    </label>
+    <label data-types="telegram">Chat ID
+        <input name="chat_id" value="{{ notification.chat_id | default('', true) }}"
+            pattern="-?[0-9]+" placeholder="-1001234567890">
+    </label>
     {{ id_field(notification) }}
     <p class="muted">Channels receive outage, partial outage and recovery events.</p>
 {% endcall %}

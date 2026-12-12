@@ -46,7 +46,7 @@ def parse_monitors(value):
 class Notification(BaseModel):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]+$")
     name: str = Field(min_length=1)
-    type: Literal["email", "webhook"] = "webhook"
+    type: Literal["email", "webhook", "telegram"] = "webhook"
     url: str = ""
     smtp_host: str = ""
     smtp_port: int = Field(default=587, ge=1, le=65535)
@@ -55,6 +55,8 @@ class Notification(BaseModel):
     password: str = ""
     sender: str = ""
     recipient: str = ""
+    bot_token: str = ""
+    chat_id: int | None = None
 
     @model_validator(mode="after")
     def validate_channel(self):
@@ -62,6 +64,11 @@ class Notification(BaseModel):
             url = urlsplit(self.url)
             if url.scheme not in ("http", "https") or not url.hostname:
                 raise ValueError("Webhooks require an HTTP or HTTPS URL")
+        elif self.type == "telegram":
+            if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", self.bot_token):
+                raise ValueError("Telegram requires a valid bot token")
+            if not self.chat_id:
+                raise ValueError("Telegram requires a chat ID")
         elif not all((self.smtp_host, self.sender, self.recipient)):
             raise ValueError("Email requires a host, sender and recipient")
         return self

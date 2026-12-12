@@ -40,10 +40,27 @@ def send_email(channel, message):
         smtp.send_message(mail)
 
 
+async def send_telegram(client, channel, message):
+    states = {"up": "Recovered", "partial": "Partial outage", "down": "Down"}
+    text = (
+        f"[{states[message['status']].upper()}] {message['name']} (reported by {message['node_id']})"
+    )
+    url = f"https://api.telegram.org/bot{channel['bot_token']}/sendMessage"
+    async with asyncio.timeout(5):
+        response = await client.post(
+            url, json={"chat_id": channel["chat_id"], "text": text[:4096]}
+        )
+        response.raise_for_status()
+        if not response.json().get("ok"):
+            raise ValueError("Telegram could not send the message")
+
+
 async def notify(client, channel, message):
     try:
         if channel["type"] == "email":
             await asyncio.to_thread(send_email, channel, message)
+        elif channel["type"] == "telegram":
+            await send_telegram(client, channel, message)
         else:
             async with asyncio.timeout(5):
                 response = await client.post(channel["url"], json=message)

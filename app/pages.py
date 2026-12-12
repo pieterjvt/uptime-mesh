@@ -170,6 +170,24 @@ async def edit_settings(section: str, request: Request):
     if action == "delete":
         items = [item for item in items if item["id"] != original_id]
     elif action == "save":
+        if section == "notifications":
+            if form.get("type") != "telegram":
+                form.pop("bot_token", None)
+                form.pop("chat_id", None)
+            elif original_id and not form.get("bot_token"):
+                previous = next(
+                    (item for item in items if item["id"] == original_id), {}
+                )
+                form["bot_token"] = previous.get("bot_token", "")
+        if section == "notifications":
+            if form.get("type") != "telegram":
+                form.pop("bot_token", None)
+                form.pop("chat_id", None)
+            elif original_id and not form.get("bot_token"):
+                previous = next(
+                    (item for item in items if item["id"] == original_id), {}
+                )
+                form["bot_token"] = previous.get("bot_token", "")
         model = Monitor if section == "monitors" else Notification
         try:
             item = model.model_validate(form).model_dump()
