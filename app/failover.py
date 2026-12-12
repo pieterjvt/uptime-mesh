@@ -7,7 +7,6 @@ import httpx
 from .config import Config
 
 logger = logging.getLogger("uvicorn.error")
-DNS_TIMEOUT = 3
 
 
 async def dns_loop(cluster, client):
@@ -19,7 +18,7 @@ async def dns_loop(cluster, client):
     while True:
         if cluster.is_leader:
             try:
-                async with asyncio.timeout(DNS_TIMEOUT):
+                async with asyncio.timeout(Config.DNS_TIMEOUT):
                     response = await client.get(url, headers=headers)
                     response.raise_for_status()
                     record = response.json()
@@ -28,7 +27,7 @@ async def dns_loop(cluster, client):
                     # Do not begin a DNS write near the end of the leadership lease.
                     if (
                         record["result"]["content"] != Config.DNS_TARGET
-                        and cluster.leader_until - time.monotonic() > DNS_TIMEOUT
+                        and cluster.leader_until - time.monotonic() > Config.DNS_TIMEOUT
                     ):
                         logger.info(
                             "DNS takeover attempt: node=%s term=%s target=%s",
@@ -47,4 +46,4 @@ async def dns_loop(cluster, client):
                         logger.info("DNS takeover successful: node=%s", Config.NODE_ID)
             except (httpx.HTTPError, TimeoutError, ValueError) as exc:
                 logger.warning("DNS update failed: %s", type(exc).__name__)
-        await asyncio.sleep(2)
+        await asyncio.sleep(Config.DNS_INTERVAL)

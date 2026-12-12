@@ -78,9 +78,11 @@ class Config:
     NODE_ID = os.environ["NODE_ID"]
     DATABASE = os.getenv("DATABASE", "data/uptime.db")
     PORT = int(os.getenv("PORT", 8000))
-    INTERVAL = int(os.getenv("INTERVAL", 5))
-    TIMEOUT = float(os.getenv("TIMEOUT", 3))
-    MAX_MEASUREMENT_AGE = int(os.getenv("MAX_MEASUREMENT_AGE", 15))
+    INTERVAL = int(os.getenv("INTERVAL", 30))
+    DNS_INTERVAL = int(os.getenv("DNS_INTERVAL", 30))
+    TIMEOUT = float(os.getenv("TIMEOUT", 5))
+    DNS_TIMEOUT = float(os.getenv("DNS_TIMEOUT", 5))
+    MAX_MEASUREMENT_AGE = int(os.getenv("MAX_MEASUREMENT_AGE", 45))
 
     MONITORS = os.getenv("MONITORS")
     MONITORS = parse_monitors(json.loads(MONITORS)) if MONITORS is not None else None
