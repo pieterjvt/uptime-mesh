@@ -78,6 +78,7 @@ class Config:
     NODE_ID = os.environ["NODE_ID"]
     DATABASE = os.getenv("DATABASE", "data/uptime.db")
     PORT = int(os.getenv("PORT", 8000))
+    DEBUG = os.getenv("DEBUG", "false").lower() == "true"
     INTERVAL = int(os.getenv("INTERVAL", 30))
     DNS_INTERVAL = int(os.getenv("DNS_INTERVAL", 30))
     TIMEOUT = float(os.getenv("TIMEOUT", 5))

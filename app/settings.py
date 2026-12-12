@@ -1,6 +1,9 @@
+import logging
 import time
 
 from .config import Config, parse_monitors, parse_notifications
+
+logger = logging.getLogger("uvicorn.mesh")
 
 
 class Settings:
@@ -66,4 +69,9 @@ class Settings:
                         "version": incoming["version"],
                         "value": parse(incoming["value"]),
                     },
+                )
+                logger.debug(
+                    "Configuration synchronized: section=%s source=%s",
+                    name,
+                    incoming["version"][1],
                 )

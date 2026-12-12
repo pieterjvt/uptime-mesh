@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -20,9 +21,32 @@ from .pages import router
 from .settings import Settings
 from .status import get_status
 
+logger = logging.getLogger("uvicorn.mesh")
+
+
+def task_done(task):
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        logger.error(
+            "Background task failed: task=%s error=%s",
+            task.get_coro().__name__,
+            type(error).__name__,
+            exc_info=error if Config.DEBUG else None,
+        )
 
 @asynccontextmanager
 async def lifespan(app):
+    logger.setLevel(logging.DEBUG if Config.DEBUG else logging.INFO)
+    logger.info(
+        "Starting node: node=%s peers=%s interval=%ss timeout=%ss max_age=%ss",
+        Config.NODE_ID,
+        len(Config.PEERS),
+        Config.INTERVAL,
+        Config.TIMEOUT,
+        Config.MAX_MEASUREMENT_AGE,
+    )
     database = Database(Config.DATABASE)
     settings = Settings(database)
     app.state.database = database
@@ -43,6 +67,8 @@ async def lifespan(app):
             ]
             if Config.DNS_ENABLED:
                 tasks.append(asyncio.create_task(dns_loop(cluster, client)))
+        for task in tasks:
+            task.add_done_callback(task_done)
         try:
             yield
         finally:
@@ -133,4 +159,9 @@ async def vote(request: Request, ballot: Vote):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=Config.PORT)
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=Config.PORT,
+        access_log=False,
+    )

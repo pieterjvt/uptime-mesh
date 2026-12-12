@@ -1,12 +1,15 @@
 import asyncio
 import hashlib
 import json
+import logging
 import time
 
 import httpx
 
 from .config import Config
 from .database import event
+
+logger = logging.getLogger("uvicorn.mesh")
 
 
 def revision(monitor):
@@ -87,6 +90,15 @@ async def check_monitor(client, database, monitor):
     except (httpx.HTTPError, httpx.InvalidURL, OSError, TimeoutError) as exc:
         error = type(exc).__name__
 
+    logger.debug(
+        "Monitor checked: monitor=%s type=%s success=%s status=%s error=%s",
+        monitor["id"],
+        monitor["type"],
+        error is None,
+        status_code,
+        error,
+    )
+
     return event(
         "measurement",
         monitor["id"],
@@ -110,4 +122,8 @@ async def monitor_loop(client, database, get_monitors):
             *(check_monitor(client, database, monitor) for monitor in get_monitors())
         )
         database.add_events(results)
+        logger.debug(
+            "Monitoring cycle completed: duration=%.2fs",
+            time.monotonic() - started,
+        )
         await asyncio.sleep(max(0, Config.INTERVAL - (time.monotonic() - started)))

@@ -9,7 +9,7 @@ import httpx
 
 from .config import Config
 
-logger = logging.getLogger("uvicorn.error")
+logger = logging.getLogger("uvicorn.mesh")
 SYNC_INTERVAL = 2
 PEER_TIMEOUT = 2
 LEASE = 10
@@ -86,7 +86,14 @@ class Cluster:
                 )
                 response.raise_for_status()
                 return response.json()
-        except (httpx.HTTPError, TimeoutError, ValueError):
+        except (httpx.HTTPError, TimeoutError, ValueError) as exc:
+            logger.debug(
+                "Peer request failed: node=%s method=%s path=%s error=%s",
+                node,
+                method,
+                path,
+                type(exc).__name__,
+            )
             return None
 
     async def sync_peer(self, node):
@@ -105,6 +112,13 @@ class Cluster:
             },
         )
         self.settings.merge(result["settings"])
+        if result["events"]:
+            logger.debug(
+                "Peer synchronized: node=%s events=%s cursor=%s",
+                node,
+                len(result["events"]),
+                result["cursor"],
+            )
 
     async def sync_loop(self):
         while True:

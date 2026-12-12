@@ -1,4 +1,5 @@
 import json
+import logging
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,6 +11,8 @@ from pydantic import ValidationError
 
 from .config import Config, Monitor, Notification
 from .status import get_status
+
+logger = logging.getLogger("uvicorn.mesh")
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -185,4 +188,10 @@ async def edit_settings(section: str, request: Request):
     else:
         raise HTTPException(400, "Unknown action")
     settings.update(section, items)
+    logger.info(
+        "Configuration changed: section=%s action=%s id=%s",
+        section,
+        action,
+        original_id or form.get("id"),
+    )
     return redirect()

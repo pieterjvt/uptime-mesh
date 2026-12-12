@@ -11,7 +11,7 @@ from .database import event
 from .monitor import revision
 from .status import monitor_status
 
-logger = logging.getLogger("uvicorn.error")
+logger = logging.getLogger("uvicorn.mesh")
 
 
 def send_email(channel, message):
@@ -64,16 +64,38 @@ async def notify(client, channel, message):
 
 
 async def incident_loop(client, database, settings, cluster):
+    unknown = set()
     while True:
         if cluster.is_leader:
             for monitor in settings.get("monitors"):
-                current = monitor_status(database, monitor, cluster.nodes)["status"]
+                result = monitor_status(database, monitor, cluster.nodes)
+                current = result["status"]
+                if current == "unknown":
+                    if monitor["id"] not in unknown:
+                        unknown.add(monitor["id"])
+                        for measurement in result["measurements"]:
+                            if not measurement["fresh"]:
+                                logger.warning(
+                                    "Measurement unavailable: monitor=%s node=%s age=%s",
+                                    monitor["id"],
+                                    measurement["node_id"],
+                                    measurement["age"],
+                                )
+                    continue
+
+                if monitor["id"] in unknown:
+                    unknown.remove(monitor["id"])
+                    logger.info(
+                        "Measurements restored: monitor=%s",
+                        monitor["id"],
+                    )
+
                 fingerprint = revision(monitor)
                 previous = database.latest(
                     "incident", monitor["id"], revision=fingerprint
                 )
                 old_status = previous["status"] if previous else "up"
-                if current == "unknown" or current == old_status:
+                if current == old_status:
                     continue
                 if not cluster.is_leader:
                     break

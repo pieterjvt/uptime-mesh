@@ -6,7 +6,7 @@ import httpx
 
 from .config import Config
 
-logger = logging.getLogger("uvicorn.error")
+logger = logging.getLogger("uvicorn.mesh")
 
 
 async def dns_loop(cluster, client):
