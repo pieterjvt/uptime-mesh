@@ -25,7 +25,7 @@
     <main class="container">{% block content %}{% endblock %}</main>
     <footer>
         <div class="container">
-            <span>Uptime Mesh</span>
+            {% block footer_info %}<span>Uptime Mesh</span>{% endblock %}
             <a href="https://github.com/pieterjvt/uptime-mesh">Source code</a>
         </div>
     </footer>
