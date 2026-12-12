@@ -16,7 +16,7 @@
             <div class="links">
                 <a href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Status</a>
                 {% if dashboard_enabled %}
-                <a href="/dashboard" {% if request.url.path == '/dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+                <a href="/dashboard" {% if request.url.path in ['/dashboard', '/login'] %}aria-current="page"{% endif %}>Dashboard</a>
                 {% endif %}
             </div>
         </nav>
