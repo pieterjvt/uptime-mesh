@@ -118,10 +118,11 @@ async def check_monitor(client, database, monitor):
 async def monitor_loop(client, database, get_monitors):
     while True:
         started = time.monotonic()
-        results = await asyncio.gather(
-            *(check_monitor(client, database, monitor) for monitor in get_monitors())
-        )
-        database.add_events(results)
+        checks = [
+            check_monitor(client, database, monitor) for monitor in get_monitors()
+        ]
+        for check in asyncio.as_completed(checks):
+            database.add_events([await check])
         logger.debug(
             "Monitoring cycle completed: duration=%.2fs",
             time.monotonic() - started,
