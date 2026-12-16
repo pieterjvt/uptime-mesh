@@ -4,6 +4,7 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cachetools import TTLCache
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -15,6 +16,7 @@ from .status import get_status
 logger = logging.getLogger("uvicorn.mesh")
 
 router = APIRouter()
+login_attempts = TTLCache(maxsize=1000, ttl=60)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 templates.env.filters["utc"] = lambda timestamp: datetime.fromtimestamp(
     timestamp, timezone.utc
@@ -85,22 +87,34 @@ async def login_page(request: Request):
 async def login(request: Request):
     check_dashboard()
     form = await read_form(request)
-    if not secrets.compare_digest(
+    ip = request.client.host
+    attempts = login_attempts.get(ip, 0)
+
+    if attempts >= 5:
+        error = "Too many attempts. Try again in a minute."
+        status = 429
+    elif not secrets.compare_digest(
         str(form.get("password", "")).encode(), Config.DASHBOARD_PASSWORD.encode()
     ):
-        return templates.TemplateResponse(
-            request,
-            "login.html",
-            {
-                "dashboard_enabled": True,
-                "csrf": csrf(request),
-                "error": "Incorrect password.",
-            },
-            status_code=401,
-        )
-    request.session.clear()
-    request.session["authenticated"] = True
-    return redirect()
+        login_attempts[ip] = attempts + 1
+        error = "Incorrect password."
+        status = 401
+    else:
+        login_attempts.pop(ip, None)
+        request.session.clear()
+        request.session["authenticated"] = True
+        return redirect()
+
+    return templates.TemplateResponse(
+        request,
+        "login.html",
+        {
+            "dashboard_enabled": True,
+            "csrf": csrf(request),
+            "error": error,
+        },
+        status_code=status,
+    )
 
 
 @router.post("/logout")
